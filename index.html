@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jugar — Rally, el juego</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;900&family=Space+Mono:wght@400;700&display=swap');
+
+  :root{
+    --bg:#0a0a0a; --screen:#121212; --surface:#1a1a1a; --surface2:#1e1e1e; --line:#2b2b2b;
+    --text:#f2f2f0; --text-dim:#8f8f8a; --yellow:#FFDA00; --red:#E5484D;
+    --mono:'Space Mono', monospace; --sans:'Archivo', sans-serif;
+  }
+  *{ box-sizing:border-box; }
+  body{
+    margin:0; background:var(--bg); color:var(--text); font-family:var(--sans);
+    min-height:100vh; display:flex; align-items:center; justify-content:center; padding:40px 16px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .phone{
+    width:390px; max-width:100%; background:var(--screen); border:1px solid #2a2a2a;
+    box-shadow:0 40px 80px rgba(0,0,0,.6); min-height:780px; display:flex; flex-direction:column;
+    position:relative; overflow:hidden;
+  }
+  .statusbar{ padding:18px 20px 14px; border-bottom:1px solid var(--line); }
+  .eyebrow{ font-family:var(--mono); font-size:10px; letter-spacing:.16em; color:var(--yellow); text-transform:uppercase; margin-bottom:6px; }
+  .fecha-row{ display:flex; justify-content:space-between; align-items:baseline; }
+  .fecha-row h1{ font-size:20px; font-weight:900; margin:0; letter-spacing:-.01em; }
+  .decision-tag{ font-family:var(--mono); font-size:11px; color:var(--text-dim); }
+  .dots{ display:flex; gap:5px; margin-top:12px; }
+  .dot{ width:100%; height:3px; background:var(--line); flex:1; }
+  .dot.done{ background:var(--yellow); }
+  .dot.now{ background:var(--text); }
+  .fecha-place{ font-family:var(--mono); font-size:10px; color:var(--text-dim); margin-top:2px; }
+
+  .team-strip{ display:flex; align-items:center; gap:10px; padding:14px 20px; border-bottom:1px solid var(--line); background:var(--surface); }
+  .avatar{ width:34px; height:34px; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:11px; font-weight:700; flex-shrink:0; }
+  .avatar.pilot{ color:var(--yellow); border-color:var(--yellow); }
+  .avatar.nav{ color:var(--text-dim); }
+  .team-names{ flex:1; }
+  .team-names .role{ font-family:var(--mono); font-size:8.5px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.08em; }
+  .team-names .name{ font-size:11.5px; font-weight:600; line-height:1.3; }
+  .pos-badge{ text-align:right; }
+  .pos-badge .n{ font-family:var(--mono); font-size:15px; font-weight:700; color:var(--yellow); }
+  .pos-badge .l{ font-family:var(--mono); font-size:8px; color:var(--text-dim); text-transform:uppercase; }
+
+  .content{ flex:1; padding:22px 20px 28px; display:flex; flex-direction:column; }
+  .spacer{ flex:1; }
+
+  .cat-tag{ display:inline-block; font-family:var(--mono); font-size:10px; text-transform:uppercase; letter-spacing:.08em; color:var(--text-dim); border:1px solid var(--line); padding:4px 10px; margin-bottom:14px; align-self:flex-start; }
+  .situation-title{ font-size:20px; font-weight:800; line-height:1.25; margin:0 0 10px; }
+  .situation-desc{ font-size:13.5px; color:var(--text-dim); line-height:1.55; margin:0 0 24px; }
+
+  .option-card{ width:100%; text-align:left; background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--yellow); padding:16px; margin-bottom:12px; cursor:pointer; font-family:var(--sans); color:var(--text); }
+  .option-card:active{ background:var(--surface2); }
+  .option-letter{ font-family:var(--mono); font-size:10px; color:var(--yellow); letter-spacing:.1em; margin-bottom:6px; display:block; }
+  .option-text{ font-size:14px; font-weight:600; line-height:1.4; }
+  .option-unknown{ font-family:var(--mono); font-size:9.5px; color:var(--text-dim); margin-top:8px; }
+
+  .result-stamp{ align-self:center; border:2px solid var(--yellow); color:var(--yellow); font-family:var(--mono); font-weight:700; font-size:11px; letter-spacing:.12em; text-transform:uppercase; padding:6px 18px; transform:rotate(-3deg); margin-bottom:18px; }
+  .result-stamp.bad{ border-color:var(--red); color:var(--red); }
+  .result-narrative{ font-size:14.5px; line-height:1.6; margin:0 0 20px; }
+  .stat-chips{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:20px; }
+  .chip{ font-family:var(--mono); font-size:11px; background:var(--surface); border:1px solid var(--line); padding:7px 11px; display:flex; gap:6px; align-items:center; }
+  .chip b{ color:var(--text); }
+  .chip.pos b{ color:var(--yellow); }
+  .chip.neg b{ color:var(--red); }
+  .running-total{ font-family:var(--mono); font-size:11px; color:var(--text-dim); text-align:center; margin-bottom:14px; }
+
+  .btn{ font-family:var(--sans); font-weight:700; font-size:13px; letter-spacing:.02em; border:none; padding:15px; cursor:pointer; text-transform:uppercase; width:100%; background:var(--yellow); color:#121212; }
+  .btn:active{ background:#ffe64d; }
+  .btn-outline{ background:transparent; border:1px solid var(--line); color:var(--text); }
+
+  .end-card{ text-align:center; padding:30px 4px; }
+  .end-card .trophy{ font-size:40px; margin-bottom:14px; }
+  .end-card h2{ font-size:20px; margin:0 0 4px; }
+  .end-card .verdict{ font-family:var(--mono); color:var(--yellow); font-size:12px; letter-spacing:.08em; text-transform:uppercase; margin-bottom:18px; }
+  .end-stats{ display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--line); margin-bottom:24px; }
+  .end-stat{ background:var(--surface); padding:12px; }
+  .end-stat .n{ font-family:var(--mono); font-size:18px; font-weight:700; color:var(--yellow); }
+  .end-stat .l{ font-size:9.5px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.06em; margin-top:2px; }
+
+  .frame-label{ text-align:center; color:#555; font-family:var(--mono); font-size:11px; margin-top:16px; letter-spacing:.08em; text-transform:uppercase; }
+
+  /* setup screen */
+  .setup-block h1{ font-size:22px; font-weight:900; margin:0 0 6px; }
+  .setup-block p{ font-size:13px; color:var(--text-dim); line-height:1.5; margin:0 0 20px; }
+  .setup-row{ display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:var(--surface); border:1px solid var(--line); margin-bottom:8px; font-size:13px; }
+  .setup-row .ok{ color:var(--yellow); font-family:var(--mono); font-size:12px; }
+  .setup-row .missing{ color:var(--red); font-family:var(--mono); font-size:12px; }
+  .import-row{ margin-top:6px; }
+  .import-row input[type=file]{ display:none; }
+  .import-label{ display:block; text-align:center; font-family:var(--mono); font-size:10.5px; color:var(--text-dim); border:1px dashed var(--line); padding:8px; cursor:pointer; margin-top:6px; }
+  .import-label:hover{ border-color:var(--yellow); color:var(--yellow); }
+
+  /* selección piloto */
+  .intro-block{ text-align:center; padding:8px 4px 22px; }
+  .intro-block .season-tag{ font-family:var(--mono); font-size:10px; letter-spacing:.16em; color:var(--yellow); text-transform:uppercase; margin-bottom:10px; }
+  .intro-block h1{ font-size:22px; font-weight:900; margin:0 0 8px; }
+  .intro-block p{ font-size:13px; color:var(--text-dim); line-height:1.5; margin:0; }
+  .candidate-card{ width:100%; text-align:left; background:var(--surface); border:1px solid var(--line); padding:16px; margin-bottom:12px; cursor:pointer; color:var(--text); display:flex; gap:14px; align-items:center; }
+  .candidate-card:active{ background:var(--surface2); border-color:var(--yellow); }
+  .candidate-avatar{ width:44px; height:44px; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-weight:700; font-size:14px; flex-shrink:0; color:var(--yellow); }
+  .candidate-info{ flex:1; }
+  .candidate-name{ font-size:15px; font-weight:700; margin-bottom:3px; }
+  .candidate-cat{ font-family:var(--mono); font-size:9.5px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px; }
+  .candidate-tagline{ font-size:11.5px; color:var(--text-dim); line-height:1.4; }
+
+  .reveal-block{ text-align:center; padding:10px 4px 6px; }
+  .reveal-block .season-tag{ font-family:var(--mono); font-size:10px; letter-spacing:.16em; color:var(--yellow); text-transform:uppercase; margin-bottom:16px; }
+  .reveal-vs{ display:flex; align-items:center; justify-content:center; gap:14px; margin:20px 0; }
+  .reveal-avatar{ width:64px; height:64px; border:2px solid var(--yellow); display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-weight:700; font-size:20px; color:var(--yellow); }
+  .reveal-avatar.nav{ border-color:var(--line); color:var(--text-dim); }
+  .reveal-plus{ font-family:var(--mono); color:var(--text-dim); font-size:18px; }
+  .reveal-name{ font-size:16px; font-weight:700; margin:0 0 2px; }
+  .reveal-role{ font-family:var(--mono); font-size:9.5px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.06em; }
+  .reveal-names-row{ display:flex; justify-content:space-around; margin-bottom:24px; }
+
+  /* transición de fecha / abandono / cambio */
+  .transition-block{ text-align:center; padding:50px 10px; }
+  .transition-block .icon{ font-size:36px; margin-bottom:14px; }
+  .transition-block h2{ font-size:18px; margin:0 0 8px; }
+  .transition-block p{ color:var(--text-dim); font-size:13px; line-height:1.5; }
+</style>
+</head>
+<body>
+<div>
+  <div class="phone" id="phone"></div>
+  <div class="frame-label" id="frameLabel">cargando...</div>
+</div>
+
+<script>
+/* ============== ESTADO GLOBAL ============== */
+let situations = [];
+let roster = [];
+let calendar = [];
+
+let chosenPilot = null;
+let assignedNav = null;
+let fechaIdx = 0;       // índice sobre calendar[]
+let decisionInFecha = 1; // 1 o 2
+let totalTime = 0;
+let totalDamage = 0;
+let moraleCodriver = 0;
+let moraleTeam = 0;
+let navChanges = 0;
+let position = 10;
+let usedSituationIds = new Set();
+let cambioSlots = [];   // índices globales de decisión (0..17) forzados a categoría "cambio"
+let globalDecisionCount = 0;
+let currentSituation = null;
+
+const phone = document.getElementById('phone');
+const frameLabel = document.getElementById('frameLabel');
+function initials(name){ return (name||'??').split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase(); }
+function escapeHtml(str){ const d=document.createElement('div'); d.textContent=str||''; return d.innerHTML; }
+
+/* ============== DATOS EMBEBIDOS (self-contained, sin import) ============== */
+const SEED_DUOS = [
+  {pos:1, piloto:"Federico Villagra", navegante:"Diego Curletto", categoria:"RC2"},
+  {pos:2, piloto:"Miguel Baldoni", navegante:"Gustavo Franchello", categoria:"RC2"},
+  {pos:3, piloto:"Augusto D'Agostini", navegante:"Juan Pablo Carrera", categoria:"RC2"},
+  {pos:4, piloto:"Diego Miceli", navegante:"Sergio Daparte", categoria:"COPA RC2"},
+  {pos:5, piloto:"Rodrigo Disalvo", navegante:"Andrés Pissaco", categoria:"COPA RC2"},
+  {pos:6, piloto:"Carlos Bello", navegante:"Gustavo Breglia", categoria:"COPA RC2"},
+  {pos:7, piloto:"Genaro González", navegante:"Zacarías García", categoria:"COPA RC2"},
+  {pos:8, piloto:"Meliza Prevedello", navegante:"Marcelo Brizio", categoria:"COPA RC2"},
+  {pos:9, piloto:"Walter D'Agostini", navegante:"Mauricio Obrador", categoria:"COPA RC2"},
+  {pos:10, piloto:"Antonio Prevedello", navegante:"Leonardo Londero", categoria:"COPA RC2"},
+  {pos:11, piloto:"Nicolás González", navegante:"Gerónimo Bordignon", categoria:"RCMR"},
+  {pos:12, piloto:"Rubén Montoro", navegante:"Ignacio Uez", categoria:"RCMR"},
+  {pos:13, piloto:"Victorio Ballay", navegante:"Claudio Moreno", categoria:"RCMR"},
+  {pos:14, piloto:"Nadia Cutro", navegante:"Miguel Recalt", categoria:"RCMR"},
+  {pos:15, piloto:"José Iribarren", navegante:"Francisco Falistocco", categoria:"RCMR"},
+  {pos:16, piloto:"Carlos Cataldo", navegante:"Marcos Bazán", categoria:"RC4"},
+  {pos:17, piloto:"Sabrina Scicolone", navegante:"Eugenio Arrieta", categoria:"RC4"},
+  {pos:18, piloto:"Guillermo Ambrosio", navegante:"Franco Amaya", categoria:"RC4"},
+  {pos:19, piloto:"Ignacio Villa", navegante:"Gonzalo Díaz", categoria:"RC3"},
+  {pos:20, piloto:"Fernando Daparte", navegante:"Emanuel Rozados", categoria:"RC3"},
+  {pos:21, piloto:"Mario Rasso", navegante:"Rodolfo Guevara", categoria:"RC3"},
+  {pos:22, piloto:"Valentino Cardoso", navegante:"Sebastián Mugni", categoria:"RC3"},
+  {pos:23, piloto:"Fernando Muller", navegante:"Gonzalo Martínez", categoria:"RC5"},
+  {pos:24, piloto:"José Gómez", navegante:"Ignacio Casamiquella", categoria:"RC5"},
+  {pos:25, piloto:"Roberto Forzani", navegante:"Francisco Moldes", categoria:"RC5"},
+  {pos:26, piloto:"Gerardo Ontivero", navegante:"Agustín Catalfamo", categoria:"RC5"},
+  {pos:27, piloto:"Rodrigo Ferreyra", navegante:"Tomás Perosino", categoria:"RC5"},
+  {pos:28, piloto:"Maximiliano Arnaiz", navegante:"Pablo Kern", categoria:"RC5"},
+];
+function buildRoster(){
+  const list = [];
+  SEED_DUOS.forEach(d=>{
+    list.push({id:'pi_'+d.pos, name:d.piloto, role:'piloto', category:d.categoria, position:d.pos, weight:d.pos});
+    list.push({id:'na_'+d.pos, name:d.navegante, role:'navegante', category:d.categoria, position:d.pos, weight:d.pos});
+  });
+  return list;
+}
+
+const SEED_CALENDAR = [
+  {num:1, nombre:"Rally Pagos del Tuyú", lugar:"General Madariaga, Buenos Aires", fechas:"27 feb – 1 mar", surface:"mixta"},
+  {num:2, nombre:"Rally FIA CODASUR — Rally de Córdoba", lugar:"Córdoba", fechas:"17 – 19 abril", surface:"grava"},
+  {num:3, nombre:"Rally del Petróleo y los Dinosaurios", lugar:"Plaza Huincul y Cutral Có, Neuquén", fechas:"22 – 24 mayo", surface:"grava"},
+  {num:4, nombre:"Rally del Poncho", lugar:"Catamarca", fechas:"26 – 28 junio", surface:"grava"},
+  {num:5, nombre:"Rally del Jaaukanigás", lugar:"Santa Fe", fechas:"31 jul – 2 ago", surface:"mixta"},
+  {num:6, nombre:"Vuelta de la Manzana", lugar:"General Roca, Río Negro", fechas:"4 – 6 septiembre", surface:"grava"},
+  {num:7, nombre:"Rally de Entre Ríos", lugar:"Diamante y Valle María, Entre Ríos", fechas:"2 – 4 octubre", surface:"mixta"},
+  {num:8, nombre:"Rally de San Luis", lugar:"San Luis", fechas:"6 – 8 noviembre", surface:"grava"},
+  {num:9, nombre:"Gran Premio Coronación", lugar:"Sede a confirmar", fechas:"11 – 13 diciembre", surface:"mixta"},
+];
+
+/* Las 18 situaciones (10 generales + 8 de cambio) van embebidas tal cual las tenés en tus JSON. */
+const SEED_SITUATIONS = [
+  {
+    "id": "seed_01",
+    "title": "Alcanzaste al auto que va delante",
+    "description": "En una recta larga te ponés a rueda del auto de la categoría inferior que largó antes. Tenés que decidir en dos segundos.",
+    "surface": "grava",
+    "category": "trafico",
+    "rarity": "comun",
+    "optionA": {
+      "label": "Lo pasás",
+      "outcomes": [
+        {
+          "text": "Justo apareció una zona amplia y lo superaste limpio. Perdiste poco tiempo.",
+          "probability": 55,
+          "timeDelta": 3,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": 0
+        },
+        {
+          "text": "Por querer pasarlo en el peor lugar te caíste a una cuneta. El público te empujó para salir pero perdiste muchísimo tiempo.",
+          "probability": 45,
+          "timeDelta": 45,
+          "damage": 1,
+          "abandonRisk": 5,
+          "moraleCodriver": -1,
+          "moraleTeam": -1
+        }
+      ]
+    },
+    "optionB": {
+      "label": "Te mantenés atrás y reclamás el tiempo al finalizar",
+      "outcomes": [
+        {
+          "text": "Bien pensado, no arriesgaste al vicio. El director de carrera consideró tu caso y te dieron el tiempo del más rápido del tramo.",
+          "probability": 50,
+          "timeDelta": 2,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": 1
+        },
+        {
+          "text": "El director de carrera dice que si sabías que iba delante, cómo no lo pasaste y listo. No te reconocen nada.",
+          "probability": 50,
+          "timeDelta": 12,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 0,
+          "moraleTeam": -1
+        }
+      ]
+    }
+  },
+  {
+    "id": "seed_02",
+    "title": "Nube de polvo tapa la trazada",
+    "description": "El auto que largó adelante levantó una nube de polvo densa justo antes de una curva rápida en quinta.",
+    "surface": "grava",
+    "category": "clima",
+    "rarity": "comun",
+    "optionA": {
+      "label": "Mantenés el ritmo confiando en la nota",
+      "outcomes": [
+        {
+          "text": "La nota era precisa, pasaste la curva sin ver nada pero en la línea correcta.",
+          "probability": 60,
+          "timeDelta": 1,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": 0
+        },
+        {
+          "text": "Un pozo que no estaba en la nota te descolocó el auto. Golpe fuerte en la suspensión.",
+          "probability": 40,
+          "timeDelta": 20,
+          "damage": 2,
+          "abandonRisk": 10,
+          "moraleCodriver": -1,
+          "moraleTeam": 0
+        }
+      ]
+    },
+    "optionB": {
+      "label": "Levantás el pie hasta ver de nuevo",
+      "outcomes": [
+        {
+          "text": "Perdiste algo de tiempo pero llegaste a la curva siguiente con el auto entero.",
+          "probability": 70,
+          "timeDelta": 8,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": 0
+        },
+        {
+          "text": "El auto de atrás casi te toca por la frenada inesperada. Discusión por radio con tu copiloto.",
+          "probability": 30,
+          "timeDelta": 6,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": -1,
+          "moraleTeam": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "seed_03",
+    "title": "Ruido extraño en la caja de cambios",
+    "description": "A mitad de tramo empezás a escuchar un ruido metálico cada vez que cambiás a tercera.",
+    "surface": "asfalto",
+    "category": "mecanica",
+    "rarity": "raro",
+    "optionA": {
+      "label": "Parás a revisar",
+      "outcomes": [
+        {
+          "text": "Era solo un termo mal sujeto golpeando contra la caja. Perdiste tiempo por las dudas.",
+          "probability": 50,
+          "timeDelta": 25,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 0,
+          "moraleTeam": 0
+        },
+        {
+          "text": "Detectaste a tiempo un principio de rotura y evitaste que la caja se trabara en el próximo tramo.",
+          "probability": 50,
+          "timeDelta": 25,
+          "damage": -1,
+          "abandonRisk": -10,
+          "moraleCodriver": 1,
+          "moraleTeam": 1
+        }
+      ]
+    },
+    "optionB": {
+      "label": "Seguís y confiás en llegar al service",
+      "outcomes": [
+        {
+          "text": "Llegaste justo al service, el ruido no pasó a mayores.",
+          "probability": 55,
+          "timeDelta": 0,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 0,
+          "moraleTeam": 0
+        },
+        {
+          "text": "La caja se trabó en segunda a dos kilómetros del final. Terminaste el tramo como pudiste.",
+          "probability": 45,
+          "timeDelta": 90,
+          "damage": 3,
+          "abandonRisk": 30,
+          "moraleCodriver": -2,
+          "moraleTeam": -1
+        }
+      ]
+    }
+  },
+  {
+    "id": "seed_04",
+    "title": "Tu copiloto se equivoca en una nota",
+    "description": "En plena curva de tercera, tu copiloto canta un cuatro largo donde había un cuatro cerrado. Reaccionás tarde.",
+    "surface": "grava",
+    "category": "copiloto",
+    "rarity": "comun",
+    "optionA": {
+      "label": "Lo cubrís y no decís nada por radio",
+      "outcomes": [
+        {
+          "text": "Corregiste con el volante a tiempo, nadie se enteró del error. El equipo suma confianza.",
+          "probability": 50,
+          "timeDelta": 4,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 2,
+          "moraleTeam": 0
+        },
+        {
+          "text": "El error se repitió dos curvas después. Tu silencio no ayudó a corregir el problema de fondo.",
+          "probability": 50,
+          "timeDelta": 15,
+          "damage": 1,
+          "abandonRisk": 5,
+          "moraleCodriver": -1,
+          "moraleTeam": 0
+        }
+      ]
+    },
+    "optionB": {
+      "label": "Lo corregís fuerte en vivo por la radio",
+      "outcomes": [
+        {
+          "text": "El resto de las notas salieron perfectas, tu copiloto se concentró al máximo.",
+          "probability": 45,
+          "timeDelta": 2,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": -1,
+          "moraleTeam": 1
+        },
+        {
+          "text": "Tu copiloto se puso nervioso y encadenó otro error dos curvas más adelante.",
+          "probability": 55,
+          "timeDelta": 18,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": -2,
+          "moraleTeam": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "seed_05",
+    "title": "Zona de servicio: presupuesto limitado",
+    "description": "Llegaste al parque de servicio con la suspensión trasera dura y los frenos algo gastados, pero solo alcanza el tiempo y la plata para arreglar una cosa.",
+    "surface": "mixta",
+    "category": "servicio",
+    "rarity": "comun",
+    "optionA": {
+      "label": "Arreglás la suspensión",
+      "outcomes": [
+        {
+          "text": "El auto respondió mucho mejor en los saltos y baches del tramo siguiente.",
+          "probability": 60,
+          "timeDelta": -5,
+          "damage": -1,
+          "abandonRisk": 0,
+          "moraleCodriver": 0,
+          "moraleTeam": 1
+        },
+        {
+          "text": "Los frenos gastados te jugaron una mala pasada en una frenada fuerte.",
+          "probability": 40,
+          "timeDelta": 10,
+          "damage": 1,
+          "abandonRisk": 5,
+          "moraleCodriver": -1,
+          "moraleTeam": 0
+        }
+      ]
+    },
+    "optionB": {
+      "label": "Arreglás los frenos",
+      "outcomes": [
+        {
+          "text": "Frenaste con total confianza en las zonas técnicas del tramo siguiente.",
+          "probability": 60,
+          "timeDelta": -4,
+          "damage": 0,
+          "abandonRisk": -5,
+          "moraleCodriver": 1,
+          "moraleTeam": 0
+        },
+        {
+          "text": "La suspensión dura te hizo perder adherencia en el sector de piedras sueltas.",
+          "probability": 40,
+          "timeDelta": 8,
+          "damage": 1,
+          "abandonRisk": 0,
+          "moraleCodriver": 0,
+          "moraleTeam": -1
+        }
+      ]
+    }
+  },
+  {
+    "id": "seed_06",
+    "title": "El sponsor pide declaraciones antes de largar",
+    "description": "Un representante de tu sponsor principal te pide dos minutos para grabar un video justo antes del reconocimiento final.",
+    "surface": "mixta",
+    "category": "prensa",
+    "rarity": "raro",
+    "optionA": {
+      "label": "Le dedicás el tiempo",
+      "outcomes": [
+        {
+          "text": "El sponsor quedó feliz y confirmó apoyo para la próxima fecha.",
+          "probability": 70,
+          "timeDelta": 0,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 0,
+          "moraleTeam": 2
+        },
+        {
+          "text": "Llegaste apurado al reconocimiento y se te escapó un detalle del tramo.",
+          "probability": 30,
+          "timeDelta": 6,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": -1,
+          "moraleTeam": 1
+        }
+      ]
+    },
+    "optionB": {
+      "label": "Pedís disculpas y priorizás el reconocimiento",
+      "outcomes": [
+        {
+          "text": "Repasaste el tramo con calma y le devolviste el tiempo al sponsor después.",
+          "probability": 55,
+          "timeDelta": 0,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": 0
+        },
+        {
+          "text": "El sponsor se lo tomó a mal y bajó el presupuesto comprometido para el resto del año.",
+          "probability": 45,
+          "timeDelta": 0,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 0,
+          "moraleTeam": -2
+        }
+      ]
+    }
+  },
+  {
+    "id": "seed_07",
+    "title": "Nevada inesperada sobre el final del tramo",
+    "description": "El pronóstico no avisaba nieve, pero los últimos kilómetros del tramo aparecen cubiertos de una capa fina y traicionera.",
+    "surface": "nieve",
+    "category": "clima",
+    "rarity": "epico",
+    "optionA": {
+      "label": "Reducís el ritmo a fondo",
+      "outcomes": [
+        {
+          "text": "Llegaste entero al final, sacrificando bastante tiempo pero sin sobresaltos.",
+          "probability": 65,
+          "timeDelta": 20,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": 0
+        },
+        {
+          "text": "Aun así perdiste el auto en una placa de hielo y diste un trompo completo.",
+          "probability": 35,
+          "timeDelta": 35,
+          "damage": 1,
+          "abandonRisk": 10,
+          "moraleCodriver": 0,
+          "moraleTeam": -1
+        }
+      ]
+    },
+    "optionB": {
+      "label": "Mantenés el ritmo original",
+      "outcomes": [
+        {
+          "text": "El auto tenía mejor tracción de la esperada y cruzaste la meta sin perder casi nada.",
+          "probability": 30,
+          "timeDelta": 2,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 2,
+          "moraleTeam": 1
+        },
+        {
+          "text": "Te fuiste de trazada en la última curva y terminaste contra el banco de nieve. Abandono en el tramo.",
+          "probability": 70,
+          "timeDelta": 180,
+          "damage": 3,
+          "abandonRisk": 60,
+          "moraleCodriver": -2,
+          "moraleTeam": -2
+        }
+      ]
+    }
+  },
+  {
+    "id": "seed_08",
+    "title": "Rival del campeonato te presiona en la ruta de enlace",
+    "description": "En el enlace hacia el próximo tramo, tu principal rival del campeonato te sigue de cerca y busca adelantarte antes del control horario.",
+    "surface": "asfalto",
+    "category": "rival",
+    "rarity": "raro",
+    "optionA": {
+      "label": "Le cerrás el paso",
+      "outcomes": [
+        {
+          "text": "Llegaste primero al control, aunque la tensión entre ambos equipos quedó picante.",
+          "probability": 50,
+          "timeDelta": 0,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": 0
+        },
+        {
+          "text": "Casi provocás un roce en la ruta pública. Los comisarios te llaman la atención.",
+          "probability": 50,
+          "timeDelta": 0,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": -1,
+          "moraleTeam": -1
+        }
+      ]
+    },
+    "optionB": {
+      "label": "Lo dejás pasar sin problema",
+      "outcomes": [
+        {
+          "text": "Llegaron juntos al control sin drama, con margen de sobra.",
+          "probability": 80,
+          "timeDelta": 0,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 0,
+          "moraleTeam": 0
+        },
+        {
+          "text": "Tu equipo te reprocha no haber marcado posición frente al rival directo.",
+          "probability": 20,
+          "timeDelta": 0,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 0,
+          "moraleTeam": -1
+        }
+      ]
+    }
+  },
+  {
+    "id": "seed_09",
+    "title": "Tu copiloto te pide bajar el ritmo tras un susto",
+    "description": "Después de un salto mal calculado, tu copiloto te dice por radio que está incómodo con el nivel de riesgo que estás tomando.",
+    "surface": "grava",
+    "category": "cambio",
+    "rarity": "epico",
+    "optionA": {
+      "label": "Escuchás el reclamo y ajustás el ritmo",
+      "outcomes": [
+        {
+          "text": "La relación con tu copiloto se fortalece de cara a lo que queda de temporada.",
+          "probability": 60,
+          "timeDelta": 5,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 2,
+          "moraleTeam": 0
+        },
+        {
+          "text": "Bajaste el ritmo más de lo necesario y perdiste posiciones en la general.",
+          "probability": 40,
+          "timeDelta": 15,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": -1
+        }
+      ]
+    },
+    "optionB": {
+      "label": "Evaluás cambiar de copiloto para la próxima fecha",
+      "outcomes": [
+        {
+          "text": "El equipo te consigue un copiloto de mejor nivel para la siguiente carrera.",
+          "probability": 45,
+          "timeDelta": 0,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": -2,
+          "moraleTeam": 1
+        },
+        {
+          "text": "No hay reemplazo disponible a tiempo y quedás sin copiloto confirmado para la próxima fecha.",
+          "probability": 55,
+          "timeDelta": 0,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": -2,
+          "moraleTeam": -1
+        }
+      ]
+    }
+  },
+  {
+    "id": "seed_10",
+    "title": "Corte de camino por un vehículo detenido",
+    "description": "Un competidor de una categoría menor quedó detenido en plena trazada tras un despiste, ocupando parte del camino.",
+    "surface": "mixta",
+    "category": "trafico",
+    "rarity": "comun",
+    "optionA": {
+      "label": "Esquivás sin frenar del todo",
+      "outcomes": [
+        {
+          "text": "Pasaste al ras por el costado libre sin perder tiempo.",
+          "probability": 50,
+          "timeDelta": 1,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": 0
+        },
+        {
+          "text": "Rozaste el paragolpes del auto detenido y dañaste tu propia carrocería.",
+          "probability": 50,
+          "timeDelta": 12,
+          "damage": 1,
+          "abandonRisk": 0,
+          "moraleCodriver": -1,
+          "moraleTeam": 0
+        }
+      ]
+    },
+    "optionB": {
+      "label": "Frenás fuerte y pasás con cuidado",
+      "outcomes": [
+        {
+          "text": "Pasaste sin ningún daño, apenas perdiendo unos segundos.",
+          "probability": 75,
+          "timeDelta": 6,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 0,
+          "moraleTeam": 0
+        },
+        {
+          "text": "El auto de atrás te alcanzó por la frenada brusca, apretando el margen entre ambos.",
+          "probability": 25,
+          "timeDelta": 6,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 0,
+          "moraleTeam": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "cambio_01",
+    "title": "Tu navegante se enfermó la noche anterior",
+    "description": "Comió algo en pleno en la cena de equipo y amaneció descompuesto. El médico de la organización no lo habilita a largar.",
+    "surface": "mixta",
+    "category": "cambio",
+    "rarity": "epico",
+    "optionA": {
+      "label": "Buscás un reemplazo de urgencia entre los disponibles en el paddock",
+      "outcomes": [
+        {
+          "text": "Conseguiste un navegante suplente con experiencia. Se acoplaron mejor de lo esperado.",
+          "probability": 55,
+          "timeDelta": 0,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": 0
+        },
+        {
+          "text": "El único disponible nunca había leído notas en asfalto. Primeras curvas para el olvido.",
+          "probability": 45,
+          "timeDelta": 15,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": -1,
+          "moraleTeam": 0
+        }
+      ]
+    },
+    "optionB": {
+      "label": "Corrés solo con las notas grabadas en el celular",
+      "outcomes": [
+        {
+          "text": "Sorprendentemente te manejaste bien con la voz grabada de la reconocida. El equipo quedó impresionado.",
+          "probability": 35,
+          "timeDelta": 5,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 0,
+          "moraleTeam": 2
+        },
+        {
+          "text": "Sin nadie que corrija en vivo, te perdiste una curva peligrosa que no estaba bien anotada.",
+          "probability": 65,
+          "timeDelta": 40,
+          "damage": 1,
+          "abandonRisk": 15,
+          "moraleCodriver": 0,
+          "moraleTeam": -1
+        }
+      ]
+    }
+  },
+  {
+    "id": "cambio_02",
+    "title": "Problemas de pareja de tu navegante",
+    "description": "Tu navegante te llama a las 2 de la mañana: tuvo una discusión fuerte con su pareja y dice que no está en condiciones de concentrarse mañana.",
+    "surface": "asfalto",
+    "category": "cambio",
+    "rarity": "epico",
+    "optionA": {
+      "label": "Lo convencés de igual subirse al auto",
+      "outcomes": [
+        {
+          "text": "Correr lo distrajo y terminó siendo la mejor fecha del año para ambos.",
+          "probability": 40,
+          "timeDelta": -3,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 2,
+          "moraleTeam": 1
+        },
+        {
+          "text": "Estaba en otro planeta, se equivocó de notas dos veces en el mismo tramo.",
+          "probability": 60,
+          "timeDelta": 22,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": -1,
+          "moraleTeam": 0
+        }
+      ]
+    },
+    "optionB": {
+      "label": "Llamás a un navegante de emergencia",
+      "outcomes": [
+        {
+          "text": "El reemplazo llegó con energía nueva y sin ningún drama personal encima.",
+          "probability": 60,
+          "timeDelta": 0,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": 0
+        },
+        {
+          "text": "El reemplazo apenas tuvo tiempo de mirar las notas antes de largar.",
+          "probability": 40,
+          "timeDelta": 18,
+          "damage": 0,
+          "abandonRisk": 5,
+          "moraleCodriver": -1,
+          "moraleTeam": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "cambio_03",
+    "title": "Tu navegante se equivocó de avión",
+    "description": "Viajaba desde otra provincia y por un error de escala terminó embarcado rumbo a Europa. Recién se dio cuenta al aterrizar en Madrid.",
+    "surface": "grava",
+    "category": "cambio",
+    "rarity": "epico",
+    "optionA": {
+      "label": "Tomás al primer navegante suplente que te ofrece el equipo",
+      "outcomes": [
+        {
+          "text": "Resultó tener un ojo increíble para leer notas en grava suelta. Combinación inesperada.",
+          "probability": 50,
+          "timeDelta": -2,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": 1
+        },
+        {
+          "text": "Nunca había corrido con vos, la sincronización de voces les costó todo el primer tramo.",
+          "probability": 50,
+          "timeDelta": 20,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": -1,
+          "moraleTeam": 0
+        }
+      ]
+    },
+    "optionB": {
+      "label": "Esperás a que tu navegante vuelva en el próximo vuelo, aunque llegues tarde a la primera etapa",
+      "outcomes": [
+        {
+          "text": "Llegó justo, agotado pero con la complicidad de siempre. Recuperaron el ritmo enseguida.",
+          "probability": 45,
+          "timeDelta": 30,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 2,
+          "moraleTeam": -1
+        },
+        {
+          "text": "Perdiste la largada de la primera etapa completa por el retraso del vuelo.",
+          "probability": 55,
+          "timeDelta": 300,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": -2
+        }
+      ]
+    }
+  },
+  {
+    "id": "cambio_04",
+    "title": "Tu navegante quiere probar suerte como piloto",
+    "description": "Después de varias fechas juntos, tu navegante te confiesa que un equipo le ofreció correr como piloto en la categoría menor. Está tentado de dejarte a mitad de temporada.",
+    "surface": "mixta",
+    "category": "cambio",
+    "rarity": "raro",
+    "optionA": {
+      "label": "Lo apoyás y buscás un navegante nuevo",
+      "outcomes": [
+        {
+          "text": "El nuevo navegante viene con ganas de demostrar y se compenetran rápido.",
+          "probability": 55,
+          "timeDelta": 0,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": 1
+        },
+        {
+          "text": "Cuesta más de lo esperado reconstruir la confianza con alguien nuevo en medio del campeonato.",
+          "probability": 45,
+          "timeDelta": 10,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": -1,
+          "moraleTeam": 0
+        }
+      ]
+    },
+    "optionB": {
+      "label": "Le pedís que se quede hasta fin de año",
+      "outcomes": [
+        {
+          "text": "Acepta quedarse, algo más motivado sabiendo que tiene un futuro como piloto asegurado.",
+          "probability": 60,
+          "timeDelta": -2,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": 0
+        },
+        {
+          "text": "Se queda pero con la cabeza en otro lado. Se nota en la concentración de las notas.",
+          "probability": 40,
+          "timeDelta": 12,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": -1,
+          "moraleTeam": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "cambio_05",
+    "title": "Le agarró pánico escénico en la ceremonia de largada",
+    "description": "Con las cámaras de streaming apuntando y el público al lado del auto, tu navegante se queda mudo y no puede ni saludar a los fanáticos.",
+    "surface": "asfalto",
+    "category": "cambio",
+    "rarity": "comun",
+    "optionA": {
+      "label": "Le hacés un chiste para relajarlo antes de largar",
+      "outcomes": [
+        {
+          "text": "Se rió, se relajó, y arrancaron el tramo con la cabeza liviana.",
+          "probability": 65,
+          "timeDelta": -1,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": 0
+        },
+        {
+          "text": "El chiste no le cayó bien y largaron en un silencio incómodo.",
+          "probability": 35,
+          "timeDelta": 3,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": -1,
+          "moraleTeam": 0
+        }
+      ]
+    },
+    "optionB": {
+      "label": "Lo ignorás y te concentrás en tu propia largada",
+      "outcomes": [
+        {
+          "text": "Se acomodó solo apenas arrancó el auto, no pasó a mayores.",
+          "probability": 70,
+          "timeDelta": 0,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 0,
+          "moraleTeam": 0
+        },
+        {
+          "text": "Siguió tenso los primeros kilómetros y se le trabó la primera nota importante.",
+          "probability": 30,
+          "timeDelta": 8,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": -1,
+          "moraleTeam": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "cambio_06",
+    "title": "Tu navegante se compró un casco nuevo y no le entra el intercomunicador",
+    "description": "A cinco minutos de largar, el casco flamante que estrenó no calza bien con el sistema de radio del auto.",
+    "surface": "grava",
+    "category": "cambio",
+    "rarity": "comun",
+    "optionA": {
+      "label": "Le prestás tu casco viejo de repuesto",
+      "outcomes": [
+        {
+          "text": "Le quedó grande pero funcionó perfecto, se escucharon clarísimo todo el tramo.",
+          "probability": 70,
+          "timeDelta": 0,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": 0
+        },
+        {
+          "text": "El casco prestado le molestaba y se sacaba la atención de las notas para acomodárselo.",
+          "probability": 30,
+          "timeDelta": 6,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 0,
+          "moraleTeam": 0
+        }
+      ]
+    },
+    "optionB": {
+      "label": "Improvisan con señas y gritos sin radio",
+      "outcomes": [
+        {
+          "text": "Contra todo pronóstico, se entendieron a la perfección a los gritos.",
+          "probability": 40,
+          "timeDelta": 4,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": 1
+        },
+        {
+          "text": "No se escuchaban nada por el ruido del motor y perdieron ritmo en cada curva ciega.",
+          "probability": 60,
+          "timeDelta": 25,
+          "damage": 0,
+          "abandonRisk": 5,
+          "moraleCodriver": -1,
+          "moraleTeam": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "cambio_07",
+    "title": "Tu navegante habitual tuvo un altercado con la organización",
+    "description": "Discutió fuerte con un comisario deportivo por una sanción de la fecha anterior y quedó suspendido por dos fechas.",
+    "surface": "mixta",
+    "category": "cambio",
+    "rarity": "raro",
+    "optionA": {
+      "label": "Contratás a un navegante profesional por esas dos fechas",
+      "outcomes": [
+        {
+          "text": "El nivel del profesional te hace ganar tiempo en varios tramos técnicos.",
+          "probability": 60,
+          "timeDelta": -8,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 0,
+          "moraleTeam": 1
+        },
+        {
+          "text": "El profesional es bueno pero no conoce tu forma de manejar, cuesta afinar la sincronía.",
+          "probability": 40,
+          "timeDelta": 6,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 0,
+          "moraleTeam": 0
+        }
+      ]
+    },
+    "optionB": {
+      "label": "Corrés esas dos fechas con un amigo sin experiencia en rally",
+      "outcomes": [
+        {
+          "text": "Se divirtieron como nunca y el equipo valoró el gesto de lealtad hacia tu navegante titular.",
+          "probability": 45,
+          "timeDelta": 10,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 2,
+          "moraleTeam": 1
+        },
+        {
+          "text": "La falta de experiencia se notó en cada tramo, terminaron muy relegados en la general.",
+          "probability": 55,
+          "timeDelta": 45,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 1,
+          "moraleTeam": -1
+        }
+      ]
+    }
+  },
+  {
+    "id": "cambio_08",
+    "title": "Tu navegante quiere cambiar el estilo de lectura de notas",
+    "description": "Vio un video de un copiloto europeo y quiere probar un nuevo sistema de lectura justo antes de una fecha importante.",
+    "surface": "asfalto",
+    "category": "cambio",
+    "rarity": "comun",
+    "optionA": {
+      "label": "Le decís que prueben el sistema nuevo",
+      "outcomes": [
+        {
+          "text": "El nuevo sistema resultó más preciso en las curvas encadenadas. Gran hallazgo.",
+          "probability": 45,
+          "timeDelta": -6,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 2,
+          "moraleTeam": 0
+        },
+        {
+          "text": "Cambiar de sistema a último momento los hizo dudar en varias curvas clave.",
+          "probability": 55,
+          "timeDelta": 14,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": -1,
+          "moraleTeam": 0
+        }
+      ]
+    },
+    "optionB": {
+      "label": "Le pedís que sigan con el sistema de siempre",
+      "outcomes": [
+        {
+          "text": "La rutina conocida les dio seguridad y corrieron con total fluidez.",
+          "probability": 70,
+          "timeDelta": -1,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": 0,
+          "moraleTeam": 0
+        },
+        {
+          "text": "Tu navegante se queda con las ganas de probar algo nuevo y lo arrastra callado toda la fecha.",
+          "probability": 30,
+          "timeDelta": 0,
+          "damage": 0,
+          "abandonRisk": 0,
+          "moraleCodriver": -1,
+          "moraleTeam": 0
+        }
+      ]
+    }
+  }
+];
+
+async function loadAll(){
+  situations = SEED_SITUATIONS;
+  roster = buildRoster();
+  calendar = SEED_CALENDAR;
+  renderIntro();
+}
+
+function renderIntro(){
+  frameLabel.textContent = 'jugar — inicio';
+  phone.innerHTML = `
+    <div class="content">
+      <div class="intro-block" style="padding-top:60px;">
+        <div class="season-tag">TAPIR MEDIA</div>
+        <h1>Rally, el juego</h1>
+        <p>Campeonato Argentino 2026 · 9 fechas.<br>Elegís tu piloto, te asignan navegante, y corrés la temporada tomando decisiones sin saber qué van a provocar.</p>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn" onclick="startGame()">Jugar</button>
+    </div>
+  `;
+}
+
+/* ============== SELECCIÓN DE PILOTO ============== */
+function weightedPickWithoutReplacement(list, n){
+  const pool = list.slice(); const picked = [];
+  for(let i=0;i<n && pool.length>0;i++){
+    const total = pool.reduce((s,r)=>s+(r.weight||1),0);
+    let roll = Math.random()*total; let chosen = pool[0];
+    for(const r of pool){ if(roll < (r.weight||1)){ chosen=r; break; } roll -= (r.weight||1); }
+    picked.push(chosen); pool.splice(pool.indexOf(chosen),1);
+  }
+  return picked;
+}
+function weightedPickOne(list){
+  const total = list.reduce((s,r)=>s+(r.weight||1),0);
+  let roll = Math.random()*total;
+  for(const r of list){ if(roll < (r.weight||1)) return r; roll -= (r.weight||1); }
+  return list[list.length-1];
+}
+function taglineFor(pos){
+  if(pos<=3) return 'Puntero de la categoría. Casi imposible que te toque.';
+  if(pos<=10) return 'Siempre metido en la pelea del top 10.';
+  if(pos<=18) return 'Competitivo, con margen para crecer.';
+  return 'Debutante con hambre de kilómetros.';
+}
+
+function startGame(){
+  const pilotos = roster.filter(r=>r.role==='piloto');
+  const three = weightedPickWithoutReplacement(pilotos, 3);
+  frameLabel.textContent = 'jugar — elegí tu piloto';
+  phone.innerHTML = `
+    <div class="content">
+      <div class="intro-block">
+        <div class="season-tag">Campeonato · ${calendar.length || 9} fechas</div>
+        <h1>Elegí tu piloto</h1>
+        <p>El equipo te asigna un navegante al azar apenas confirmes.</p>
+      </div>
+      ${three.map((p,i)=>`
+        <button class="candidate-card" onclick="choosePilot(${i})">
+          <div class="candidate-avatar">${initials(p.name)}</div>
+          <div class="candidate-info">
+            <div class="candidate-name">${escapeHtml(p.name)}</div>
+            <div class="candidate-cat">${escapeHtml(p.category||'')} · pos.${p.position}</div>
+            <div class="candidate-tagline">${taglineFor(p.position)}</div>
+          </div>
+        </button>
+      `).join('')}
+      <div class="spacer"></div>
+    </div>
+  `;
+  window._threeCandidates = three;
+}
+function choosePilot(i){
+  chosenPilot = window._threeCandidates[i];
+  const navegantes = roster.filter(r=>r.role==='navegante');
+  assignedNav = weightedPickOne(navegantes);
+  position = Math.max(1, Math.min(20, Math.round(chosenPilot.position/1.4)));
+  frameLabel.textContent = 'jugar — tu equipo';
+  phone.innerHTML = `
+    <div class="content">
+      <div class="reveal-block"><div class="season-tag">Tu equipo para la temporada</div></div>
+      <div class="reveal-vs">
+        <div class="reveal-avatar">${initials(chosenPilot.name)}</div>
+        <div class="reveal-plus">+</div>
+        <div class="reveal-avatar nav">${initials(assignedNav.name)}</div>
+      </div>
+      <div class="reveal-names-row">
+        <div style="text-align:center;"><div class="reveal-name">${escapeHtml(chosenPilot.name)}</div><div class="reveal-role">Piloto</div></div>
+        <div style="text-align:center;"><div class="reveal-name">${escapeHtml(assignedNav.name)}</div><div class="reveal-role">Navegante</div></div>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn" onclick="setupSeason()">Arrancar campeonato</button>
+    </div>
+  `;
+}
+
+/* ============== ARMADO DE TEMPORADA ============== */
+function setupSeason(){
+  if(calendar.length===0){
+    calendar = Array.from({length:9},(_,i)=>({num:i+1, nombre:`Fecha ${i+1}`, lugar:'', fechas:'', surface:'mixta'}));
+  }
+  calendar = calendar.slice().sort((a,b)=>a.num-b.num);
+  const totalDecisions = calendar.length * 2;
+  const cambioPool = situations.filter(s=>s.category==='cambio');
+  cambioSlots = [];
+  if(cambioPool.length>0){
+    const middleSlots = Array.from({length:totalDecisions-2},(_,i)=>i+1); // evita primera y última
+    for(let i=middleSlots.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [middleSlots[i],middleSlots[j]]=[middleSlots[j],middleSlots[i]]; }
+    cambioSlots = middleSlots.slice(0, Math.min(3, middleSlots.length));
+  }
+  fechaIdx = 0; decisionInFecha = 1; globalDecisionCount = 0;
+  totalTime = 0; totalDamage = 0; moraleCodriver = 0; moraleTeam = 0; navChanges = 0;
+  usedSituationIds = new Set();
+  renderFechaIntro();
+}
+
+function renderFechaIntro(){
+  const f = calendar[fechaIdx];
+  frameLabel.textContent = 'jugar — nueva fecha';
+  phone.innerHTML = `
+    <div class="content">
+      <div class="transition-block">
+        <div class="icon">🏁</div>
+        <h2>Fecha ${f.num} de ${calendar.length}</h2>
+        <p><b style="color:var(--text);">${escapeHtml(f.nombre)}</b><br>${escapeHtml(f.lugar||'')}${f.fechas?' · '+escapeHtml(f.fechas):''}</p>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn" onclick="nextDecision()">Reconocer el tramo</button>
+    </div>
+  `;
+}
+
+const RARITY_WEIGHT = {comun:5, raro:2, epico:1};
+function pickSituation(){
+  const f = calendar[fechaIdx];
+  const isCambioSlot = cambioPool_check();
+  let pool;
+  if(isCambioSlot){
+    pool = situations.filter(s=>s.category==='cambio');
+    if(pool.length===0) pool = situations.slice();
+  } else {
+    pool = situations.filter(s=>s.category!=='cambio' && (s.surface===f.surface || s.surface==='mixta' || f.surface==='mixta'));
+    if(pool.length===0) pool = situations.filter(s=>s.category!=='cambio');
+    if(pool.length===0) pool = situations.slice();
+  }
+  let available = pool.filter(s=>!usedSituationIds.has(s.id));
+  if(available.length===0){ usedSituationIds.clear(); available = pool; }
+  const weighted = [];
+  available.forEach(s=>{ const w = RARITY_WEIGHT[s.rarity]||3; for(let i=0;i<w;i++) weighted.push(s); });
+  const picked = weighted[Math.floor(Math.random()*weighted.length)];
+  usedSituationIds.add(picked.id);
+  return picked;
+}
+function cambioPool_check(){
+  return cambioSlots.includes(globalDecisionCount);
+}
+
+function nextDecision(){
+  currentSituation = pickSituation();
+  renderSituation();
+}
+
+/* ============== PANTALLA DE DECISIÓN ============== */
+function renderHeader(){
+  const f = calendar[fechaIdx];
+  return `
+    <div class="statusbar">
+      <div class="eyebrow">TAPIR MEDIA · CAMPEONATO</div>
+      <div class="fecha-row"><h1>${escapeHtml(f.nombre)}</h1><div class="decision-tag">Decisión ${decisionInFecha}/2</div></div>
+      <div class="fecha-place">${escapeHtml(f.lugar||'')}</div>
+      <div class="dots">${calendar.map((c,i)=>`<div class="dot ${i<fechaIdx?'done':(i===fechaIdx?'now':'')}"></div>`).join('')}</div>
+    </div>
+    <div class="team-strip">
+      <div class="avatar pilot">${initials(chosenPilot.name)}</div>
+      <div class="team-names"><div class="role">Piloto</div><div class="name">${escapeHtml(chosenPilot.name)}</div></div>
+      <div style="width:1px; height:26px; background:var(--line);"></div>
+      <div class="avatar nav">${initials(assignedNav.name)}</div>
+      <div class="team-names"><div class="role">Navegante</div><div class="name">${escapeHtml(assignedNav.name)}</div></div>
+      <div class="pos-badge"><div class="n">${position}°</div><div class="l">Gral.</div></div>
+    </div>
+  `;
+}
+
+function renderSituation(){
+  const s = currentSituation;
+  frameLabel.textContent = 'jugar — decisión';
+  phone.innerHTML = `
+    ${renderHeader()}
+    <div class="content">
+      <span class="cat-tag">${s.category}</span>
+      <p class="situation-title">${escapeHtml(s.title)}</p>
+      <p class="situation-desc">${escapeHtml(s.description)}</p>
+      <button class="option-card" onclick="resolveOption('A')"><span class="option-letter">OPCIÓN A</span><span class="option-text">${escapeHtml(s.optionA.label)}</span></button>
+      <button class="option-card" onclick="resolveOption('B')"><span class="option-letter">OPCIÓN B</span><span class="option-text">${escapeHtml(s.optionB.label)}</span></button>
+      <div class="option-unknown">No sabés qué va a pasar hasta que elegís.</div>
+      <div class="spacer"></div>
+    </div>
+  `;
+}
+
+function chip(label, value, isTime){
+  if(value===0) return '';
+  const sign = value>0?'+':'';
+  const cls = isTime ? (value<0?'pos':'neg') : (value>0?'pos':'neg');
+  return `<div class="chip ${cls}"><span>${label}</span><b>${sign}${value}${isTime?'s':''}</b></div>`;
+}
+
+function resolveOption(letter){
+  const s = currentSituation;
+  const opt = letter==='A' ? s.optionA : s.optionB;
+  const roll = Math.random()*100;
+  const outcome = roll < opt.outcomes[0].probability ? opt.outcomes[0] : opt.outcomes[1];
+  totalTime += outcome.timeDelta;
+  totalDamage += outcome.damage;
+  moraleCodriver += outcome.moraleCodriver;
+  moraleTeam += outcome.moraleTeam;
+  const good = outcome.timeDelta<=5 && outcome.damage<=0 && outcome.abandonRisk<10;
+  position = Math.max(1, Math.min(20, position + (good ? -1 : 1)));
+
+  frameLabel.textContent = 'jugar — resultado';
+  phone.innerHTML = `
+    ${renderHeader()}
+    <div class="content">
+      <div class="result-stamp ${good?'':'bad'}">${good?'A tu favor':'Se complicó'}</div>
+      <p class="result-narrative">${escapeHtml(outcome.text)}</p>
+      <div class="stat-chips">
+        ${chip('⏱ Tiempo', outcome.timeDelta, true)}
+        ${chip('🔧 Daño', outcome.damage, false)}
+        ${chip('🤝 Copiloto', outcome.moraleCodriver, false)}
+        ${chip('🏁 Team', outcome.moraleTeam, false)}
+      </div>
+      <div class="running-total">TIEMPO ACUMULADO EN LA FECHA: ${totalTime}s · DAÑO TOTAL: ${totalDamage}</div>
+      <div class="spacer"></div>
+      <button class="btn" onclick="afterResult(${s.category==='cambio'})">Continuar</button>
+    </div>
+  `;
+}
+
+function afterResult(wasCambio){
+  globalDecisionCount++;
+  if(wasCambio){
+    const navegantes = roster.filter(r=>r.role==='navegante' && r.name!==assignedNav.name);
+    if(navegantes.length>0){
+      const nuevo = weightedPickOne(navegantes);
+      assignedNav = nuevo;
+      navChanges++;
+      frameLabel.textContent = 'jugar — cambio de navegante';
+      phone.innerHTML = `
+        <div class="content">
+          <div class="transition-block">
+            <div class="icon">🔄</div>
+            <h2>Nuevo navegante</h2>
+            <p>A partir de ahora corre con vos:<br><b style="color:var(--text);">${escapeHtml(assignedNav.name)}</b></p>
+          </div>
+          <div class="spacer"></div>
+          <button class="btn" onclick="advanceDecision()">Seguir</button>
+        </div>
+      `;
+      return;
+    }
+  }
+  advanceDecision();
+}
+
+function advanceDecision(){
+  if(decisionInFecha===1){
+    decisionInFecha = 2;
+    nextDecision();
+  } else {
+    decisionInFecha = 1;
+    if(fechaIdx < calendar.length-1){
+      fechaIdx++;
+      renderFechaIntro();
+    } else {
+      renderEnd();
+    }
+  }
+}
+
+/* ============== CIERRE DE TEMPORADA ============== */
+function verdictFor(pos){
+  if(pos<=2) return 'Campeón de la temporada';
+  if(pos<=5) return 'Podio del campeonato';
+  if(pos<=10) return 'Piloto consolidado';
+  if(pos<=15) return 'Temporada de aprendizaje';
+  return 'Año para el olvido';
+}
+function renderEnd(){
+  frameLabel.textContent = 'jugar — fin de temporada';
+  phone.innerHTML = `
+    ${renderHeader()}
+    <div class="content">
+      <div class="end-card">
+        <div class="trophy">🏆</div>
+        <h2>Temporada terminada</h2>
+        <div class="verdict">${verdictFor(position)}</div>
+        <div class="end-stats">
+          <div class="end-stat"><div class="n">${position}°</div><div class="l">Posición final</div></div>
+          <div class="end-stat"><div class="n">${totalDamage}</div><div class="l">Daño acumulado</div></div>
+          <div class="end-stat"><div class="n">${navChanges}</div><div class="l">Cambios de navegante</div></div>
+          <div class="end-stat"><div class="n">${moraleTeam>=0?'+':''}${moraleTeam}</div><div class="l">Confianza del team</div></div>
+        </div>
+        <button class="btn" onclick="loadAll()">Jugar de nuevo</button>
+      </div>
+    </div>
+  `;
+}
+
+loadAll();
+</script>
+</body>
+</html>
