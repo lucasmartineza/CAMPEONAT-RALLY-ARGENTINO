@@ -138,6 +138,15 @@ let calendar = [];
 
 let chosenPilot = null;
 let assignedNav = null;
+let chosenCategory = null;
+let pilotSkillTier = 'novato';
+let categoryRivals = 20;
+let rivals = [];
+let playerSeasonPoints = 0;
+let fechaOutcomesGood = [];
+const POINTS_TABLE = [25,20,16,13,11,9,7,6,5,4,3,2,1];
+function pointsForRank(rank){ return POINTS_TABLE[rank-1] || 0; }
+function medalFor(rank){ return rank===1?'🥇':rank===2?'🥈':rank===3?'🥉':''; }
 let fechaIdx = 0;       // índice sobre calendar[]
 let decisionInFecha = 1; // 1 o 2
 let totalTime = 0;
@@ -190,8 +199,9 @@ const SEED_DUOS = [
 function buildRoster(){
   const list = [];
   SEED_DUOS.forEach(d=>{
-    list.push({id:'pi_'+d.pos, name:d.piloto, role:'piloto', category:d.categoria, position:d.pos, weight:d.pos});
-    list.push({id:'na_'+d.pos, name:d.navegante, role:'navegante', category:d.categoria, position:d.pos, weight:d.pos});
+    const w = Math.round(Math.sqrt(d.pos)*10)/10;
+    list.push({id:'pi_'+d.pos, name:d.piloto, role:'piloto', category:d.categoria, position:d.pos, weight:w});
+    list.push({id:'na_'+d.pos, name:d.navegante, role:'navegante', category:d.categoria, position:d.pos, weight:w});
   });
   return list;
 }
@@ -1258,13 +1268,58 @@ function startGame(){
 }
 function choosePilot(i){
   chosenPilot = window._threeCandidates[i];
-  const navegantes = roster.filter(r=>r.role==='navegante');
-  assignedNav = weightedPickOne(navegantes);
-  position = Math.max(1, Math.min(20, Math.round(chosenPilot.position/1.4)));
-  frameLabel.textContent = 'jugar — tu equipo';
+  renderCategorySelect();
+}
+
+function renderCategorySelect(){
+  const cats = [...new Set(roster.filter(r=>r.role==='piloto').map(r=>r.category))];
+  frameLabel.textContent = 'jugar — elegí categoría';
   phone.innerHTML = `
     <div class="content">
-      <div class="reveal-block"><div class="season-tag">Tu equipo para la temporada</div></div>
+      <div class="intro-block">
+        <div class="season-tag">${escapeHtml(chosenPilot.name)}</div>
+        <h1>¿En qué categoría corrés?</h1>
+        <p>No hace falta que sea tu categoría de origen (${escapeHtml(chosenPilot.category)}). Podés bajar a pelear otra clase, o subir a un desafío más grande.</p>
+      </div>
+      ${cats.map(c=>{
+        const rivals = roster.filter(r=>r.role==='piloto' && r.category===c).length;
+        return `
+        <button class="candidate-card" onclick="chooseCategory('${c}')">
+          <div class="candidate-info">
+            <div class="candidate-name">${escapeHtml(c)}</div>
+            <div class="candidate-tagline">${rivals} pilotos en esta categoría</div>
+          </div>
+        </button>`;
+      }).join('')}
+      <div class="spacer"></div>
+    </div>
+  `;
+}
+
+function skillTierFor(pos){
+  if(pos<=5) return 'elite';
+  if(pos<=15) return 'competitivo';
+  return 'novato';
+}
+const RISK_SHIFT = {elite:14, competitivo:6, novato:0}; // puntos que se corren el roll hacia el resultado más volátil
+
+function chooseCategory(cat){
+  chosenCategory = cat;
+  const navegantes = roster.filter(r=>r.role==='navegante');
+  assignedNav = weightedPickOne(navegantes);
+
+  const categoryRivals_local = Math.max(1, roster.filter(r=>r.role==='piloto' && r.category===cat).length);
+  categoryRivals = categoryRivals_local;
+  position = Math.max(1, Math.min(categoryRivals_local, Math.round((chosenPilot.position/28) * categoryRivals_local)));
+  pilotSkillTier = skillTierFor(chosenPilot.position);
+
+  frameLabel.textContent = 'jugar — tu equipo';
+  const riskNote = pilotSkillTier==='elite'
+    ? 'Sos puntero: vas a dominar, pero también vas a tomar más riesgo en cada decisión.'
+    : (pilotSkillTier==='competitivo' ? 'Piloto de nivel medio: competitivo, con algo más de margen de error.' : 'Arrancás desde abajo: menos presión, menos riesgo por decisión.');
+  phone.innerHTML = `
+    <div class="content">
+      <div class="reveal-block"><div class="season-tag">Tu equipo para la temporada — ${escapeHtml(cat)}</div></div>
       <div class="reveal-vs">
         <div class="reveal-avatar">${initials(chosenPilot.name)}</div>
         <div class="reveal-plus">+</div>
@@ -1274,6 +1329,7 @@ function choosePilot(i){
         <div style="text-align:center;"><div class="reveal-name">${escapeHtml(chosenPilot.name)}</div><div class="reveal-role">Piloto</div></div>
         <div style="text-align:center;"><div class="reveal-name">${escapeHtml(assignedNav.name)}</div><div class="reveal-role">Navegante</div></div>
       </div>
+      <p style="font-size:12px; color:var(--text-dim); text-align:center; line-height:1.5; margin:0 0 20px;">${riskNote}</p>
       <div class="spacer"></div>
       <button class="btn" onclick="setupSeason()">Arrancar campeonato</button>
     </div>
@@ -1287,7 +1343,7 @@ function setupSeason(){
   }
   calendar = calendar.slice().sort((a,b)=>a.num-b.num);
   const totalDecisions = calendar.length * 2;
-  const cambioPool = situations.filter(s=>s.category==='cambio');
+  const cambioPool = situations.filter(s=>s.cambioNavegante===true || s.category==='cambio');
   cambioSlots = [];
   if(cambioPool.length>0){
     const middleSlots = Array.from({length:totalDecisions-2},(_,i)=>i+1); // evita primera y última
@@ -1297,6 +1353,10 @@ function setupSeason(){
   fechaIdx = 0; decisionInFecha = 1; globalDecisionCount = 0;
   totalTime = 0; totalDamage = 0; moraleCodriver = 0; moraleTeam = 0; navChanges = 0;
   usedSituationIds = new Set();
+  rivals = roster.filter(r=>r.role==='piloto' && r.category===chosenCategory && r.name!==chosenPilot.name)
+    .map(r=>({name:r.name, basePos:r.position, seasonPoints:0}));
+  playerSeasonPoints = 0;
+  fechaOutcomesGood = [];
   renderFechaIntro();
 }
 
@@ -1322,11 +1382,11 @@ function pickSituation(){
   const isCambioSlot = cambioPool_check();
   let pool;
   if(isCambioSlot){
-    pool = situations.filter(s=>s.category==='cambio');
+    pool = situations.filter(s=>s.cambioNavegante===true || s.category==='cambio');
     if(pool.length===0) pool = situations.slice();
   } else {
-    pool = situations.filter(s=>s.category!=='cambio' && (s.surface===f.surface || s.surface==='mixta' || f.surface==='mixta'));
-    if(pool.length===0) pool = situations.filter(s=>s.category!=='cambio');
+    pool = situations.filter(s=>!(s.cambioNavegante===true || s.category==='cambio') && (s.surface===f.surface || s.surface==='mixta' || f.surface==='mixta'));
+    if(pool.length===0) pool = situations.filter(s=>!(s.cambioNavegante===true || s.category==='cambio'));
     if(pool.length===0) pool = situations.slice();
   }
   let available = pool.filter(s=>!usedSituationIds.has(s.id));
@@ -1394,14 +1454,15 @@ function chip(label, value, isTime){
 function resolveOption(letter){
   const s = currentSituation;
   const opt = letter==='A' ? s.optionA : s.optionB;
-  const roll = Math.random()*100;
+  const shift = RISK_SHIFT[pilotSkillTier] || 0;
+  const roll = Math.random()*100 + shift; // los punteros arrastran el roll hacia el resultado más volátil
   const outcome = roll < opt.outcomes[0].probability ? opt.outcomes[0] : opt.outcomes[1];
   totalTime += outcome.timeDelta;
   totalDamage += outcome.damage;
   moraleCodriver += outcome.moraleCodriver;
   moraleTeam += outcome.moraleTeam;
   const good = outcome.timeDelta<=5 && outcome.damage<=0 && outcome.abandonRisk<10;
-  position = Math.max(1, Math.min(20, position + (good ? -1 : 1)));
+  fechaOutcomesGood.push(good);
 
   frameLabel.textContent = 'jugar — resultado';
   phone.innerHTML = `
@@ -1417,7 +1478,7 @@ function resolveOption(letter){
       </div>
       <div class="running-total">TIEMPO ACUMULADO EN LA FECHA: ${totalTime}s · DAÑO TOTAL: ${totalDamage}</div>
       <div class="spacer"></div>
-      <button class="btn" onclick="afterResult(${s.category==='cambio'})">Continuar</button>
+      <button class="btn" onclick="afterResult(${s.cambioNavegante===true || s.category==='cambio'})">Continuar</button>
     </div>
   `;
 }
@@ -1454,39 +1515,109 @@ function advanceDecision(){
     nextDecision();
   } else {
     decisionInFecha = 1;
-    if(fechaIdx < calendar.length-1){
-      fechaIdx++;
-      renderFechaIntro();
-    } else {
-      renderEnd();
-    }
+    renderFechaReview();
   }
 }
 
+/* ============== REVIEW DE FECHA: puntos y posiciones vs la categoría ============== */
+function computeFechaResults(){
+  const goodCount = fechaOutcomesGood.filter(Boolean).length;
+  const playerScore = chosenPilot.position - (goodCount*9) + (Math.random()*6-3);
+  const entries = [{who:'player', score:playerScore}];
+  rivals.forEach(r=>{
+    const score = r.basePos + (Math.random()*14-7);
+    entries.push({who:'rival', ref:r, score});
+  });
+  entries.sort((a,b)=>a.score-b.score);
+  let playerFechaRank = 0, playerFechaPoints = 0;
+  entries.forEach((e,i)=>{
+    const pts = pointsForRank(i+1);
+    if(e.who==='player'){ playerSeasonPoints += pts; playerFechaRank = i+1; playerFechaPoints = pts; }
+    else { e.ref.seasonPoints += pts; }
+  });
+  const standings = [{name:chosenPilot.name+' (vos)', seasonPoints:playerSeasonPoints, isPlayer:true}]
+    .concat(rivals.map(r=>({name:r.name, seasonPoints:r.seasonPoints, isPlayer:false})));
+  standings.sort((a,b)=>b.seasonPoints-a.seasonPoints);
+  const playerRank = standings.findIndex(s=>s.isPlayer) + 1;
+  position = playerRank;
+  return { goodCount, playerFechaRank, playerFechaPoints, standings, playerRank };
+}
+
+function renderFechaReview(){
+  const f = calendar[fechaIdx];
+  const r = computeFechaResults();
+  fechaOutcomesGood = [];
+  frameLabel.textContent = 'jugar — resumen de fecha';
+  const narrative = r.goodCount===2 ? 'Las dos decisiones te salieron a favor. Gran fecha.'
+    : r.goodCount===1 ? 'Una decisión a favor, otra que se complicó. Fecha pareja.'
+    : 'Las dos decisiones se te complicaron. Fecha para el olvido.';
+  const isLast = fechaIdx >= calendar.length-1;
+  phone.innerHTML = `
+    <div class="content">
+      <div class="transition-block" style="padding:30px 4px 10px;">
+        <div class="icon">🏁</div>
+        <h2>${escapeHtml(f.nombre)} — resumen</h2>
+        <p>${narrative}</p>
+      </div>
+      <div class="end-stats" style="margin-bottom:18px;">
+        <div class="end-stat"><div class="n">${r.playerFechaRank}°</div><div class="l">Puesto en la fecha</div></div>
+        <div class="end-stat"><div class="n">+${r.playerFechaPoints}</div><div class="l">Puntos ganados</div></div>
+        <div class="end-stat"><div class="n">${playerSeasonPoints}</div><div class="l">Puntos totales</div></div>
+        <div class="end-stat"><div class="n">${r.playerRank}° / ${categoryRivals}</div><div class="l">Campeonato ${escapeHtml(chosenCategory)}</div></div>
+      </div>
+      <div style="font-family:var(--mono); font-size:10px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.06em; margin-bottom:8px;">Tabla del campeonato</div>
+      ${r.standings.slice(0,5).map((s,i)=>`
+        <div style="display:flex; justify-content:space-between; padding:8px 10px; background:${s.isPlayer?'rgba(255,218,0,0.08)':'var(--surface)'}; border:1px solid ${s.isPlayer?'var(--yellow)':'var(--line)'}; margin-bottom:6px; font-size:12.5px;">
+          <span>${medalFor(i+1)} ${i+1}° ${s.isPlayer?'<b>':''}${escapeHtml(s.name)}${s.isPlayer?'</b>':''}</span>
+          <span style="font-family:var(--mono);">${s.seasonPoints} pts</span>
+        </div>
+      `).join('')}
+      <div class="spacer"></div>
+      <button class="btn" onclick="${isLast ? 'renderEnd()' : 'goToNextFecha()'}">${isLast ? 'Ver cierre de temporada' : 'Siguiente fecha'}</button>
+    </div>
+  `;
+}
+function goToNextFecha(){
+  fechaIdx++;
+  renderFechaIntro();
+}
+
 /* ============== CIERRE DE TEMPORADA ============== */
-function verdictFor(pos){
-  if(pos<=2) return 'Campeón de la temporada';
-  if(pos<=5) return 'Podio del campeonato';
-  if(pos<=10) return 'Piloto consolidado';
-  if(pos<=15) return 'Temporada de aprendizaje';
-  return 'Año para el olvido';
+function verdictFor(pos, rivals){
+  const frac = pos/rivals;
+  if(frac<=0.15) return `Campeón de ${escapeHtml(chosenCategory)}`;
+  if(frac<=0.35) return `Podio en ${escapeHtml(chosenCategory)}`;
+  if(frac<=0.7) return `Piloto consolidado en ${escapeHtml(chosenCategory)}`;
+  return `Temporada de aprendizaje en ${escapeHtml(chosenCategory)}`;
 }
 function renderEnd(){
   frameLabel.textContent = 'jugar — fin de temporada';
+  const won = position===1;
+  const finalStandings = [{name:chosenPilot.name+' (vos)', seasonPoints:playerSeasonPoints, isPlayer:true}]
+    .concat(rivals.map(r=>({name:r.name, seasonPoints:r.seasonPoints, isPlayer:false})))
+    .sort((a,b)=>b.seasonPoints-a.seasonPoints);
   phone.innerHTML = `
     ${renderHeader()}
     <div class="content">
       <div class="end-card">
-        <div class="trophy">🏆</div>
+        <div class="trophy">${medalFor(position) || '🏁'}</div>
         <h2>Temporada terminada</h2>
-        <div class="verdict">${verdictFor(position)}</div>
+        <div class="verdict">${verdictFor(position, categoryRivals)}</div>
         <div class="end-stats">
-          <div class="end-stat"><div class="n">${position}°</div><div class="l">Posición final</div></div>
-          <div class="end-stat"><div class="n">${totalDamage}</div><div class="l">Daño acumulado</div></div>
+          <div class="end-stat"><div class="n">${position}° / ${categoryRivals}</div><div class="l">Posición final</div></div>
+          <div class="end-stat"><div class="n">${playerSeasonPoints}</div><div class="l">Puntos totales</div></div>
           <div class="end-stat"><div class="n">${navChanges}</div><div class="l">Cambios de navegante</div></div>
           <div class="end-stat"><div class="n">${moraleTeam>=0?'+':''}${moraleTeam}</div><div class="l">Confianza del team</div></div>
         </div>
-        <button class="btn" onclick="loadAll()">Jugar de nuevo</button>
+        <div style="font-family:var(--mono); font-size:10px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.06em; margin-bottom:8px; text-align:left;">Tabla final — ${escapeHtml(chosenCategory)}</div>
+        ${finalStandings.slice(0,5).map((s,i)=>`
+          <div style="display:flex; justify-content:space-between; padding:8px 10px; background:${s.isPlayer?'rgba(255,218,0,0.08)':'var(--surface)'}; border:1px solid ${s.isPlayer?'var(--yellow)':'var(--line)'}; margin-bottom:6px; font-size:12.5px; text-align:left;">
+            <span>${medalFor(i+1)} ${i+1}° ${s.isPlayer?'<b>':''}${escapeHtml(s.name)}${s.isPlayer?'</b>':''}</span>
+            <span style="font-family:var(--mono);">${s.seasonPoints} pts</span>
+          </div>
+        `).join('')}
+        ${won ? '<p style="font-size:12px; color:var(--yellow); line-height:1.5; margin:14px 0;">🏆 Ganaste tu categoría. En una futura versión, esto te va a dejar subir de clase la próxima temporada.</p>' : ''}
+        <button class="btn" style="margin-top:14px;" onclick="loadAll()">Jugar de nuevo</button>
       </div>
     </div>
   `;
